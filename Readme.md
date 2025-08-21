@@ -55,6 +55,9 @@ pip install -r requirements.txt
 > SHOW TABLES;
 
 
+# tester le scrapper seul 
+> python -m sites.tunisianet.scraper
+
 # Mode développement (verbose)
 python main.py --env dev
 
