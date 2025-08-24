@@ -3,7 +3,7 @@ from bs4 import BeautifulSoup
 import time
 from urllib.parse import urljoin
 from lib.logger import setup_logger
-from lib.utils import random_delay, clean_text, clean_price
+from lib.utils import random_delay, clean_text, clean_price, extract_currency_amount
 from .config import BASE_URL, HEADERS, SELECTORS
 
 logger = setup_logger('dev')
@@ -62,11 +62,11 @@ class MytekScraper:
             response.raise_for_status()
             soup = BeautifulSoup(response.text, 'html.parser')
             
-            # Extraction des données
+            # Extraction des données avec la nouvelle structure
             product_data = {
                 'url': url,
                 'title': self._extract_title(soup),
-                'price': self._extract_price(soup),
+                'price': self._extract_prices(soup),  # Maintenant un dict avec les deux prix
                 'images': self._extract_images(soup),
                 'description': self._extract_description(soup),
                 'brand': self._extract_brand(soup),
@@ -84,10 +84,23 @@ class MytekScraper:
         title_elem = soup.select_one(SELECTORS['product_title'])
         return clean_text(title_elem.get_text()) if title_elem else "Titre non disponible"
     
-    def _extract_price(self, soup):
-        """Extrait le prix"""
-        price_elem = soup.select_one(SELECTORS['product_price'])
-        return clean_text(price_elem.get_text()) if price_elem else None
+    def _extract_prices(self, soup):
+        """Extrait les deux prix (avant remise et final)"""
+        price_data = {}
+        
+        # Prix final
+        final_price_elem = soup.select_one(SELECTORS['product_price'])
+        if final_price_elem:
+            price_data['final'] = clean_text(final_price_elem.get_text())
+        
+        # Prix avant remise (prix barré)
+        old_price_elem = soup.select_one('.old-price, .price-before')
+        if old_price_elem:
+            price_data['before_discount'] = clean_text(old_price_elem.get_text())
+        else:
+            price_data['before_discount'] = None
+        
+        return price_data
     
     def _extract_images(self, soup):
         """Extrait les images"""

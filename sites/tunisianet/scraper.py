@@ -2,7 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 from lib.logger import setup_logger
-from lib.utils import random_delay, clean_text, clean_price
+from lib.utils import random_delay, clean_text, clean_price, extract_currency_amount
 import re
 
 logger = setup_logger('dev')
@@ -27,7 +27,7 @@ class TunisianetScraper:
             response.raise_for_status()
             soup = BeautifulSoup(response.text, 'html.parser')
             
-            # Nouveaux sélecteurs pour Tunisianet
+            # Sélecteurs améliorés pour Tunisianet
             product_links = soup.select('.product-title a, .product-miniature a, a.product-name')
             
             if not product_links:
@@ -45,7 +45,7 @@ class TunisianetScraper:
                     if '/climatiseur' in full_url or '/produit' in full_url or '/p/' in full_url:
                         product_urls.append(full_url)
             
-            return list(set(product_urls))[:20]  # Limiter pour les tests
+            return list(set(product_urls))
             
         except Exception as e:
             logger.error(f"❌ Erreur récupération URLs: {e}")
@@ -59,10 +59,16 @@ class TunisianetScraper:
             response.raise_for_status()
             soup = BeautifulSoup(response.text, 'html.parser')
             
+            # Extraction des prix avec la nouvelle structure
+            price_before, final_price = self._extract_prices(soup)
+            
             product_data = {
                 'url': url,
                 'title': self._extract_title(soup),
-                'price': self._extract_price(soup),
+                'price': {  # Dict avec les deux prix
+                    'before_discount': price_before,
+                    'final': final_price
+                },
                 'images': self._extract_images(soup),
                 'description': self._extract_description(soup),
                 'brand': self._extract_brand(soup),
@@ -77,7 +83,6 @@ class TunisianetScraper:
     
     def _extract_title(self, soup):
         """Extrait le titre"""
-        # Essayer plusieurs sélecteurs de titre
         title_selectors = [
             'h1.product-title',
             'h1.page-title',
@@ -95,59 +100,47 @@ class TunisianetScraper:
         
         return "Titre non disponible"
     
-    def _extract_price(self, soup):
-        """Extrait le prix avec plusieurs méthodes"""
-        # Essayer plusieurs sélecteurs de prix
+    def _extract_prices(self, soup):
+        """Extrait les deux prix (avant remise et final)"""
+        # Prix final
+        final_price = None
         price_selectors = [
             '.current-price',
             '.price',
             '.product-price',
             '.regular-price',
-            '[itemprop="price"]',
-            '.price-product',
-            '.our_price_display'
+            '[itemprop="price"]'
         ]
         
         for selector in price_selectors:
             price_elem = soup.select_one(selector)
             if price_elem:
                 price_text = clean_text(price_elem.get_text())
-                price = clean_price(price_text)
-                if price is not None:
-                    return price
+                final_price = clean_price(price_text)
+                if final_price is not None:
+                    break
         
-        # Fallback: chercher dans les meta données
-        meta_selectors = [
-            ('meta', {'property': 'product:price:amount'}),
-            ('meta', {'itemprop': 'price'}),
-            ('meta', {'name': 'twitter:data1'})
+        # Prix avant remise
+        price_before = None
+        old_price_selectors = [
+            '.old-price',
+            '.regular-price',
+            '.price-before-discount'
         ]
         
-        for tag, attrs in meta_selectors:
-            meta_elem = soup.find(tag, attrs)
-            if meta_elem and meta_elem.get('content'):
-                price = clean_price(meta_elem['content'])
-                if price is not None:
-                    return price
+        for selector in old_price_selectors:
+            old_price_elem = soup.select_one(selector)
+            if old_price_elem:
+                old_price_text = clean_text(old_price_elem.get_text())
+                price_before = clean_price(old_price_text)
+                if price_before is not None:
+                    break
         
-        # Dernier recours: chercher le prix dans tout le HTML
-        price_pattern = r'(\d+[\s,]*\d+)[\s]*DT|(\d+[\s,]*\d+)[\s]*TND'
-        matches = re.findall(price_pattern, soup.text)
-        for match in matches:
-            for group in match:
-                if group:
-                    price = clean_price(group)
-                    if price is not None and price > 100:  # Prix plausible
-                        return price
-        
-        logger.warning("❌ Prix non trouvé")
-        return 0.0
+        return price_before, final_price or 0.0
     
     def _extract_images(self, soup):
         """Extrait les images"""
         images = []
-        
-        # Essayer plusieurs sélecteurs d'images
         img_selectors = [
             '.product-image img',
             '#thumbs_list img',
@@ -169,7 +162,6 @@ class TunisianetScraper:
     
     def _extract_description(self, soup):
         """Extrait la description"""
-        # Essayer plusieurs sélecteurs de description
         desc_selectors = [
             '#description',
             '.product-description',
@@ -182,14 +174,13 @@ class TunisianetScraper:
             desc_elem = soup.select_one(selector)
             if desc_elem:
                 description = clean_text(desc_elem.get_text())
-                if description and len(description) > 10:  # Description valide
+                if description and len(description) > 10:
                     return description
         
         return ""
     
     def _extract_brand(self, soup):
         """Extrait la marque"""
-        # Chercher la marque dans plusieurs endroits
         brand_selectors = [
             '.manufacturer a',
             '.product-manufacturer',
@@ -204,26 +195,13 @@ class TunisianetScraper:
                 if brand and brand != "Marque":
                     return brand
         
-        # Chercher dans les caractéristiques
-        specs = self._extract_specs(soup)
-        for key, value in specs.items():
-            if 'marque' in key.lower() or 'brand' in key.lower():
-                return value
-        
-        # Deviner la marque depuis le titre
-        title = self._extract_title(soup)
-        brands = ['GREE', 'TCL', 'Samsung', 'LG', 'Hyundai', 'Biolux', 'SABA', 'COALA', 'IRIS']
-        for brand in brands:
-            if brand.lower() in title.lower():
-                return brand
-        
         return None
     
     def _extract_specs(self, soup):
         """Extrait les caractéristiques"""
         specs = {}
         
-        # Essayer les tables de caractéristiques
+        # Tables de caractéristiques
         tables = soup.select('table.data-sheet, table.table-data-sheet, .product-features, .product-attributes')
         
         for table in tables:
@@ -235,16 +213,6 @@ class TunisianetScraper:
                     value = clean_text(cells[1].get_text())
                     if key and value:
                         specs[key] = value
-        
-        # Essayer les listes de caractéristiques
-        lists = soup.select('ul.product-features, ul.product-attributes')
-        for ul in lists:
-            items = ul.find_all('li')
-            for item in items:
-                text = clean_text(item.get_text())
-                if ':' in text:
-                    key, value = text.split(':', 1)
-                    specs[clean_text(key)] = clean_text(value)
         
         return specs
     
@@ -260,12 +228,10 @@ class TunisianetScraper:
             logger.info(f"📦 Produit {i}/{len(urls)}: {url}")
             product_data = self.scrape_product(url)
             if product_data:
-                # Debug: afficher les données extraites
-                logger.debug(f"📋 Données extraites: {product_data['title']} - {product_data['price']} DT")
                 products.append(product_data)
             else:
                 logger.warning(f"❌ Produit {i} non scrapé")
-            random_delay(2, 4)  # Délai plus long pour Tunisianet
+            random_delay(2, 4)
         
         logger.info(f"🎉 Scraping Tunisianet terminé: {len(products)} produits")
         return products
@@ -280,5 +246,3 @@ if __name__ == "__main__":
     scraper = TunisianetScraper()
     test_products = scraper.scrape_all_products()
     print(f"Produits scrapés: {len(test_products)}")
-    for product in test_products:
-        print(f"📦 {product['title']} - {product['price']} DT")

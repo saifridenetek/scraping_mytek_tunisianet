@@ -1,16 +1,45 @@
 # Scrapper Project
 
-This project contains a web scrapper that extracts data and saves the results to a file.
+Ce projet contient un scraper web qui extrait des données sur les climatiseurs depuis différents sites e-commerce tunisiens et sauvegarde les résultats dans une base de données MySQL.
 
-## Testing Scripts
+## Installation
 
-The following scripts are used to test the scrapper:
-
-- python -m sites.mytek 
-- python -m sites.tunisianet  
-
+```bash
 # Installez les dépendances
 pip install -r requirements.txt
+```
+
+## Utilisation
+
+```bash
+# Scraper tous les sites
+python main.py
+
+# Scraper un site spécifique
+python main.py --site mytek
+python main.py --site tunisianet
+
+# Mode test (limite à 2 produits)
+python main.py --test
+
+# Télécharger et sauvegarder les images en base de données
+python main.py --download-images
+
+# Traiter les images en attente de téléchargement
+python main.py --process-pending-images
+
+# Limiter le nombre d'images à traiter
+python main.py --process-pending-images --image-limit 20
+```
+
+## Scripts de test
+
+Les scripts suivants peuvent être utilisés pour tester le scraper individuellement :
+
+```bash
+python -m sites.mytek 
+python -m sites.tunisianet
+```
 
 
 ## structure de projet
