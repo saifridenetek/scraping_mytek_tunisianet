@@ -1,3 +1,4 @@
+from pyexpat import features
 import requests
 from bs4 import BeautifulSoup
 import re
@@ -18,6 +19,36 @@ class TunisianetScraper:
         self.session = requests.Session()
         self.session.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'})
 
+    def _parse_price(self, text):
+        """Parse a price string like '1 199,000 DT' or '1.199,00' into a float (1199.0).
+
+        Handles spaces, non-breaking spaces, dots as thousand separators and commas as decimal separators.
+        Returns 0.0 on failure.
+        """
+        if not text:
+            return 0.0
+        s = text.strip()
+        # normalize non-breaking space
+        s = s.replace('\xa0', ' ')
+        # remove currency letters and anything except digits, dot, comma and space
+        s = re.sub(r'[^\d.,\s]', '', s)
+
+        # If both dot and comma present, assume dot is thousand separator and comma is decimal
+        if '.' in s and ',' in s:
+            s = s.replace('.', '').replace(',', '.')
+        else:
+            # If only comma present, assume comma is decimal separator
+            if ',' in s:
+                s = s.replace(' ', '').replace(',', '.')
+            else:
+                # No comma: remove spaces and dots (thousand separators)
+                s = s.replace(' ', '').replace('.', '')
+
+        try:
+            return float(s)
+        except Exception:
+            return 0.0
+
     def get_page_products(self, page=1):
         """Récupère les URLs des produits d'une page spécifique"""
         url = f"{self.SEARCH_URL}?page={page}&order=product.price.asc"
@@ -33,6 +64,32 @@ class TunisianetScraper:
             logger.error(f"Erreur page {page}: {e}")
             return []
 
+    @staticmethod
+    def extract_brand_from_title(title: str) -> str:
+        """
+        Extrait la marque d'un titre de climatiseur Tunisianet
+        """
+        # Liste de marques connues (à compléter au fur et à mesure du scraping)
+        known_brands = [
+            "Samsung", "LG", "Condor", "Cristor", "By Condor", "Whirlpool",
+            "Bosch", "Beko", "TCL", "Midea", "Gree", "Hisense"
+        ]
+        
+        # Nettoyage du titre
+        clean_title = title.strip()
+        
+        # Vérifie si une marque connue est présente
+        for brand in known_brands:
+            if brand.lower() in clean_title.lower():
+                return brand
+        
+        # Sinon, heuristique : prendre les 2-3 premiers mots avant un chiffre (ex : 9000BTU)
+        match = re.match(r"Climatiseur\s+([A-Za-z\s]+?)(?=\s*\d)", clean_title, re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+        
+        return "Inconnu"
+
     def extract_product_data(self, url):
         """Extrait les informations complètes d'un produit"""
         try:
@@ -44,39 +101,30 @@ class TunisianetScraper:
             ref = soup.select_one('.product-reference [itemprop="sku"]')
             reference_produit = ref.get_text(strip=True) if ref else title[:50]
 
+            brand = self.extract_brand_from_title(title)
+
             # Prix
             final_price = float(re.sub(r'[^\d.]', '', soup.select_one('.current-price [itemprop="price"]').get('content', '0'))) \
                 if soup.select_one('.current-price [itemprop="price"]') else 0.0
-            price_before_discount = 1.0
-            discount = soup.select_one('[itemprop="name"] .resume .product-prices .product-discount .regular-price')
+
+            # price before discount: parse the displayed regular price if present
+            price_before_discount = final_price
+            discount = soup.select_one('#main .resume .product-prices .product-discount span.regular-price')
             if discount:
-                match = re.search(r'[\d,]+', discount.get_text(strip=True).replace(' ', ''))
-                if match:
-                    price_before_discount = float(match.group().replace(',', '.'))
+                raw = discount.get_text(strip=True)
+                price_before_discount = self._parse_price(raw)
 
             # Image principale
             images = [img.get('src') or img.get('data-src') for img in soup.select('.product-images .thumb-container img')]
             main_image_url = urljoin(self.BASE_URL, images[-1]) if images else ""
 
             # Description
-            description = ""
-            for sel in ['#product-description-short', '#description']:
-                desc_tag = soup.select_one(sel)
-                if desc_tag:
-                    description = desc_tag.get_text(strip=True)
-                    break
+            description_div = soup.select_one('div[id^="product-description-short-"].prodes')
+            if description_div:
+                description = description_div.get_text(strip=True)
 
-            # Caractéristiques
-            features = {}
-            for li in soup.select('.product-features li'):
-                text = li.get_text(strip=True)
-                if ':' in text:
-                    k, v = text.split(':', 1)
-                    features[k.strip()] = v.strip()
-                else:
-                    features[text] = "Oui"
 
-            brand = features.get('Marque', title.split()[0])
+           
             btu_match = re.search(r'(\d+)\s*BTU', title + " " + description, re.IGNORECASE)
             btu = int(btu_match.group(1)) if btu_match else None
             inverter = bool(re.search(r'Inverter', title + " " + description, re.IGNORECASE))
@@ -87,10 +135,12 @@ class TunisianetScraper:
             warranty_years = int(warranty_match.group(1)) if warranty_match else None
 
             # Couleur
-            color = features.get('Couleur', 'Non spécifié')
+            color_tag = soup.select_one("dt.name:-soup-contains('Couleur') + dd.value")
+            color = color_tag.get_text(strip=True) if color_tag else None
 
+            print("Couleur:", color)
             # Disponibilité
-            avail_tag = soup.select_one('#product-availability .label')
+            avail_tag = soup.select_one('#stock_availability')
             disponibilite = 'En Stock' if avail_tag and 'en stock' in avail_tag.get_text(strip=True).lower() \
                 else 'Sur Commande' if avail_tag and 'sur commande' in avail_tag.get_text(strip=True).lower() \
                 else 'Epuisé'
