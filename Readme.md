@@ -14,9 +14,6 @@ Ce projet est un système de scraping et de suivi des prix des climatiseurs sur 
 ```
 scrapper/
 ├── database/
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── product_db.py
 │   ├── init_database.py
 │   └── setup.sql
 ├── scrapers/

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS products (
     disponibilite ENUM('En Stock', 'Sur Commande', 'Epuisé') NOT NULL,
     warranty_years INT NULL COMMENT 'annees de garantie',
     color VARCHAR(100) NULL COMMENT 'Couleur du produit',
+    main_image_url VARCHAR(512) NOT NULL,
     
     scraping_date DATETIME NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -35,7 +36,6 @@ CREATE TABLE IF NOT EXISTS product_caracteristiques (
     btu INT NOT NULL COMMENT 'Puissance frigorifique',
     inverter BOOLEAN DEFAULT FALSE,
     cooling_mode ENUM('Froid', 'Chaud & Froid') DEFAULT 'Froid' COMMENT 'Mode de refroidissement',
-    main_image_url VARCHAR(512) NOT NULL,
     
     CONSTRAINT fk_product_reference FOREIGN KEY (reference_produit) REFERENCES products(reference_produit)
         ON DELETE CASCADE ON UPDATE CASCADE

@@ -1,8 +1,8 @@
 {
   "url": "https://www.mytek.tn/climatiseur-fresh-12000-btu-froid-garantie-3-ans.html",
   "source": "mytek",
-  "scraping_date": "2025-08-24T21:26:19.789139",
-  "product_id": null,
+  "scraping_date": "2025-08-24T21:47:47.293807",
+  "product_id": "climatiseur-fresh-12000-btu-froid-garantie-3-ans",
   "title": "Climatiseur FRESH 12000 BTU Froid - Garantie 3 ans",
   "reference_produit": "FUFW12C",
   "final_price": 1099.0,
@@ -14,6 +14,6 @@
   "cooling_mode": "Froid",
   "inverter": false,
   "warranty_years": 3,
-  "color": "Non spécifié",
-  "disponibilite": "Disponible"
+  "color": "Blanc",
+  "disponibilite": "En Stock"
 }
