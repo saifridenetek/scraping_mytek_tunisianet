@@ -3,3 +3,6 @@ beautifulsoup4
 lxml
 fake-useragent
 mysql-connector-python
+python-crontab
+selenium
+webdriver-manager

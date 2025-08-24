@@ -1,103 +1,182 @@
-# Scrapper Project
+# Comparateur de Prix des Climatiseurs en Tunisie
 
-Ce projet contient un scraper web qui extrait des données sur les climatiseurs depuis différents sites e-commerce tunisiens et sauvegarde les résultats dans une base de données MySQL.
+Ce projet est un système de scraping et de suivi des prix des climatiseurs sur les sites e-commerce tunisiens (Tunisianet, Mytek). Il permet de collecter les données des produits, de suivre l'évolution des prix au fil du temps et d'envoyer des alertes personnalisées par email.
+
+## Fonctionnalités
+
+- Scraping des sites e-commerce tunisiens (Tunisianet, Mytek)
+- Stockage des données dans une base MySQL normalisée
+- Suivi de l'évolution des prix au fil du temps
+- Alertes personnalisées par email (basé sur des critères de prix définis par l'utilisateur)
+
+## Structure du Projet
+
+```
+scrapper/
+├── database/
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── product_db.py
+│   ├── init_database.py
+│   └── setup.sql
+├── scrapers/
+│   ├── mytek/
+│   │   ├── __init__.py
+│   │   └── scraper.py
+│   ├── tunisianet/
+│   │   ├── __init__.py
+│   │   └── scraper.py
+│   └── __init__.py
+├── tests/
+│   ├── __init__.py
+│   ├── test_mytek_scraper.py
+│   ├── test_product_db.py
+│   └── test_tunisianet_scraper.py
+├── main.py
+├── setup_cron.py
+└── README.md
+```
+
+## Prérequis
+
+- Python 3.6+
+- MySQL Server
+- Bibliothèques Python (voir requirements.txt)
 
 ## Installation
 
-```bash
-# Installez les dépendances
-pip install -r requirements.txt
-```
+1. Installer les dépendances :
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+2. Configurer la base de données :
+   - Vérification des ports MySQL sur Windows :
+     ```bash
+     netstat -ano | findstr :55555
+     ```
+   - Lancement de la base de données en local :
+     ```bash
+     cd /D C:\Apps\mysql\bin
+     mysqld --defaults-file="C:\Apps\mysql\config.ini"
+     mysql -u root -p --host=localhost --port=55555
+     ```
+   - Créer la base de données :
+     ```sql
+     CREATE DATABASE climatiseurs_db;
+     ```
+   - Exécuter le script d'initialisation :
+     ```bash
+     python database/init_database.py
+     ```
+   - Vérifier les tables créées :
+     ```sql
+     SHOW TABLES;
+     ```
 
 ## Utilisation
 
+### Exécution manuelle
+
+Pour exécuter le scraper manuellement :
+
 ```bash
-# Scraper tous les sites
+python main.py --site all --pages 5
+```
+
+Options disponibles :
+- `--site` : Site à scraper (tunisianet, mytek, all)
+- `--pages` : Nombre maximum de pages à scraper par site
+- `--host` : Hôte MySQL (défaut: localhost)
+- `--port` : Port MySQL (défaut: 55555)
+- `--user` : Utilisateur MySQL (défaut: root)
+- `--password` : Mot de passe MySQL
+- `--database` : Nom de la base de données (défaut: climatiseurs_db)
+
+### Modes d'exécution
+
+Plusieurs modes d'exécution sont disponibles :
+
+#### Mode développement (tous les sites)
+```bash
+python main.py --dev
+```
+
+#### Mode production (tous les sites)
+```bash
 python main.py
-
-# Scraper un site spécifique
-python main.py --site mytek
-python main.py --site tunisianet
-
-# Mode test (limite à 2 produits)
-python main.py --test
-
-# Télécharger et sauvegarder les images en base de données
-python main.py --download-images
-
-# Traiter les images en attente de téléchargement
-python main.py --process-pending-images
-
-# Limiter le nombre d'images à traiter
-python main.py --process-pending-images --image-limit 20
 ```
 
-## Scripts de test
+#### Mode site spécifique
+```bash
+python main.py --site tunisianet
+python main.py --site mytek
+```
 
-Les scripts suivants peuvent être utilisés pour tester le scraper individuellement :
+#### Mode test (sans sauvegarde en base de données)
+```bash
+python main.py --test
+```
+
+### Utilisation du scraper Selenium pour Mytek
+
+Si le scraper standard de Mytek ne fonctionne pas en raison des protections anti-scraping, vous pouvez utiliser le scraper basé sur Selenium :
+
+1. Installez les dépendances nécessaires :
+```bash
+python setup_selenium.py
+```
+
+2. Le script principal utilise automatiquement le scraper Selenium pour Mytek. Si vous souhaitez désactiver cette fonctionnalité :
+```bash
+python main.py --site mytek --no-selenium
+```
+
+### Tests individuels des scrapers
 
 ```bash
-python -m sites.mytek 
-python -m sites.tunisianet
+python -m scrapers.tunisianet.scraper
+python -m scrapers.mytek.scraper
 ```
 
+### Configuration du Cronjob
 
-## structure de projet
-/scrapers/
-├── database/
-│   ├── init_database.py
-│   └── setup.sql
-│
-├── /lib/                  # Code partagé
-│   ├── normalizer.py      # Normalisation des données
-│   ├── database.py        # Interactions MySQL
-│   ├── logger.py         # Configuration des logs
-│   └── utils.py          # Helpers communs
-│
-├── mytek/                 
-│   ├── scraper.py         # Scraping spécifique Mytek
-│   └── config.py          # URLs, sélecteurs Mytek
-│
-├── tunisianet/
-│   ├── scraper.py         # Scraping spécifique Tunisianet
-│   └── config.py         # URLs, sélecteurs Tunisianet
-│
-├── main.py               # Point d'entrée
-└── requirements.txt
+Pour configurer un cronjob qui exécutera automatiquement le scraper :
 
+```bash
+python setup_cron.py --hour 2 --minute 30
+```
 
-1- Installer l'extension VS Code : MySQL par Jun Han
+Options disponibles :
+- `--hour` : Heure d'exécution (0-23)
+- `--minute` : Minute d'exécution (0-59)
+- `--user` : Utilisateur pour lequel configurer le cron (optionnel)
 
-1.1- Vérification des ports MYSQL Sur Windows
-> netstat -ano | findstr :55555
+## Flux d'Exécution
 
-2- Lancement de base de données en local 
-> cd /D C:\Apps\mysql\bin
-> mysqld --defaults-file="C:\\Apps\\mysql\\config.ini"
-> mysql -u root -p --host=localhost --port=55555
-> mysql> create database mybd;
+### Première exécution – Tunisianet
 
-3- Exécution du script
-> python database/init_database.py
+* Insertion d'une ligne dans `produits` avec l'image principale = image du produit
+* Insertion d'une ligne dans `product_caracteristiques` (si elle n'existe pas déjà) avec **main_image_url = dernière image de défilement**
+* Insertion d'une ligne dans `price_history` avec le premier prix
 
-4- Vérification des tables créées
-> SHOW TABLES;
+### Première exécution – Mytek
 
+* Insertion d'une ligne dans `produits` avec l'image principale = image du produit
+* Insertion d'une ligne dans `product_caracteristiques` **uniquement si elle n'existe pas déjà**
+* Conservation de `product_caracteristiques.main_image_url` existant (de Tunisianet)
+* Insertion d'une ligne dans `price_history`
 
-# tester le scrapper seul 
-> python -m sites.tunisianet.scraper
+### Exécutions suivantes (les deux sites)
 
-# Mode développement (verbose)
-python main.py --env dev
+* Mise à jour de `produits.disponibilite`
+* Pas de mise à jour pour `product_caracteristiques`
+* Insertion d'une nouvelle ligne dans `price_history` **uniquement si le prix a changé**
 
-# Mode production (seulement les logs importants)
-python main.py --env prod
+## Tests
 
-# Scraper seulement Mytek
-python main.py --site mytek
+Pour exécuter les tests unitaires :
 
-# Mode test (2 produits par site)
-python main.py --test
-
-# Scraper seulement Tunisianet en production
-python main.py --site tunisianet --env prod
+```bash
+python -m unittest discover tests
+```
