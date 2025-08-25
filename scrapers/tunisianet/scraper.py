@@ -25,8 +25,12 @@ class TunisianetScraper(BaseScraper):
             resp = self.session.get(url, timeout=15)
             resp.raise_for_status()
             soup = BeautifulSoup(resp.text, 'html.parser')
-            links = [urljoin(self.BASE_URL, a['href'])
-                     for a in soup.select('.product-miniature a[href]')]
+            # debug this expressin 
+            
+            links = [
+                urljoin(self.BASE_URL, a['href'])
+                for a in soup.select('h2[itemprop="name"] a[href]')
+            ]
             logger.info(f"Page {page} - {len(links)} produits trouvés")
             return links
         except Exception as e:
@@ -86,7 +90,7 @@ class TunisianetScraper(BaseScraper):
                 "disponibilite": disponibilite
             }
 
-            logger.info(f"Produit scrapé: {title} - {final_price} TND")
+            # logger.info(f"Produit scrapé: {title} - {final_price} TND")
             return product_data
         except Exception as e:
             logger.error(f"Erreur scraping {url}: {e}")

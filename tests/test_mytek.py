@@ -8,10 +8,10 @@ class TestMytekScraper(unittest.TestCase):
 
     def test_get_page_products(self):
         products = self.scraper.get_page_products(1)
-        print("Products page 1:", products)
+       # print("Products page 1:", products)
         self.assertIsInstance(products, list)
         self.assertTrue(len(products) > 0)
-        print("Products page 1:", products[:3])
+        #print("Products page 1:", products[:3])
 
     def test_extract_product_data(self):
         test_url = "https://www.mytek.tn/climatiseur-fresh-12000-btu-froid-garantie-3-ans.html"
@@ -19,7 +19,7 @@ class TestMytekScraper(unittest.TestCase):
         self.assertIsInstance(data, dict)
         self.assertIn("title", data)
         self.assertIn("final_price", data)
-        print("Product data:", data)
+        #print("Product data:", data)
 
 
 if __name__ == "__main__":

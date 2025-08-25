@@ -95,7 +95,7 @@ class MytekScraper(BaseScraper):
                 "disponibilite": disponibilite
             }
 
-            logger.info(f"[Mytek] Produit scrapé: {title} - {final_price} TND")
+            # logger.info(f"[Mytek] Produit scrapé: {title} - {final_price} TND")
             return product_data
         except Exception as e:
             logger.error(f"Erreur scraping {url}: {e}")

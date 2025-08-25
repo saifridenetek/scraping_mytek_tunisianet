@@ -1,5 +1,5 @@
 import unittest
-from scrapers.tunisianet_scraper import TunisianetScraper
+from scrapers.tunisianet.scraper import TunisianetScraper
 
 class TestTunisianetScraper(unittest.TestCase):
 
@@ -10,7 +10,7 @@ class TestTunisianetScraper(unittest.TestCase):
         products = self.scraper.get_page_products(1)
         self.assertIsInstance(products, list)
         self.assertTrue(len(products) > 0)
-        print("Products page 1:", products[:3])
+        print("Products page 1:", products)
 
     def test_extract_product_data(self):
         test_url = "https://www.tunisianet.com.tn/climatiseur-tunisie-chaud-froid/85474-climatiseur-cristor-by-condor-9000btu-chaud-froid-tropicalise-inverter-t3-cristor-09k-inv.html"
@@ -18,7 +18,7 @@ class TestTunisianetScraper(unittest.TestCase):
         self.assertIsInstance(data, dict)
         self.assertIn("title", data)
         self.assertIn("final_price", data)
-        print("Product data:", data)
+        #print("Product data:", data)
 
 
 if __name__ == "__main__":
