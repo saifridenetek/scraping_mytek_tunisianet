@@ -13,7 +13,7 @@ class TestTunisianetScraper(unittest.TestCase):
         print("Products page 1:", products)
 
     def test_extract_product_data(self):
-        test_url = "https://www.tunisianet.com.tn/climatiseur-tunisie-chaud-froid/85474-climatiseur-cristor-by-condor-9000btu-chaud-froid-tropicalise-inverter-t3-cristor-09k-inv.html"
+        test_url = "https://www.tunisianet.com.tn/climatiseur-tunisie-chaud-froid/65613-climatiseur-biolux-chaud-et-froid-tropical-smart-18-000-btu-garantie-2-ans.html"
         data = self.scraper.extract_product_data(test_url)
         self.assertIsInstance(data, dict)
         self.assertIn("title", data)

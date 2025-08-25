@@ -6,7 +6,7 @@ from datetime import datetime
 
 from scrapers.tunisianet.scraper import TunisianetScraper
 from scrapers.mytek.scraper import MytekScraper
-from database.models.product_db import ProductDatabase
+from database.db_manager import DBManager
 
 # Configuration du logger principal
 logging.basicConfig(
@@ -24,37 +24,50 @@ def scrape_tunisianet(db, max_pages=5):
     """Scrape les produits de Tunisianet et les sauvegarde dans la base de données"""
     logger.info("Démarrage du scraping de Tunisianet")
     scraper = TunisianetScraper()
-    products = scraper.scrape_all_products(max_pages=max_pages)
-    
-    if products:
-        saved_count = db.save_products(products)
-        logger.info(f"Tunisianet: {saved_count}/{len(products)} produits sauvegardés")
-        return saved_count
-    else:
-        logger.warning("Aucun produit trouvé sur Tunisianet")
-        return 0
+    saved = 0
+    seen_urls = set()
+
+    for page in range(1, max_pages + 1):
+        links = scraper.get_page_products(page)
+        if not links:
+            break
+        for url in links:
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            data = scraper.extract_product_data(url)
+            if data:
+                db_id = db.save_scraped_product(data)
+                if db_id:
+                    saved += 1
+
+    logger.info(f"Tunisianet: {saved} produits sauvegardés")
+    return saved
 
 def scrape_mytek(db, max_pages=5, use_selenium=True):
     """Scrape les produits de Mytek et les sauvegarde dans la base de données"""
     logger.info("Démarrage du scraping de Mytek")
-    
-    if use_selenium:
-        # Utiliser le scraper Selenium pour contourner les protections anti-scraping
-        from scrapers.mytek.selenium_scraper import MytekSeleniumScraper
-        scraper = MytekSeleniumScraper(category_url="/electromenager/climatisation/climatiseur.html")
-    else:
-        # Utiliser le scraper standard (peut ne pas fonctionner si le site a des protections)
-        scraper = MytekScraper(category_url="/electromenager/climatisation/climatiseur.html")
-    
-    products = scraper.scrape_all_products(max_pages=max_pages)
-    
-    if products:
-        saved_count = db.save_products(products)
-        logger.info(f"Mytek: {saved_count}/{len(products)} produits sauvegardés")
-        return saved_count
-    else:
-        logger.warning("Aucun produit trouvé sur Mytek")
-        return 0
+    # Note: using non-selenium scraper available in project
+    scraper = MytekScraper()
+    saved = 0
+    seen_urls = set()
+
+    for page in range(1, max_pages + 1):
+        links = scraper.get_page_products(page)
+        if not links:
+            break
+        for url in links:
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            data = scraper.extract_product_data(url)
+            if data:
+                db_id = db.save_scraped_product(data)
+                if db_id:
+                    saved += 1
+
+    logger.info(f"Mytek: {saved} produits sauvegardés")
+    return saved
 
 def main():
     parser = argparse.ArgumentParser(description='Scraper de climatiseurs pour sites tunisiens')
@@ -76,38 +89,31 @@ def main():
                         help='Désactiver l\'utilisation de Selenium pour Mytek')
     
     args = parser.parse_args()
-    
-    # Initialisation de la base de données
-    db = ProductDatabase(
-        host=args.host,
-        port=args.port,
-        user=args.user,
-        password=args.password,
-        database=args.database
+
+    # Initialize DBManager
+    db = DBManager(
+        host='localhost',
+        port=55555,
+        user='root',
+        password='',
+        database='climatiseurs_db'
     )
-    
-    if not db.connect():
-        logger.error("Impossible de se connecter à la base de données. Arrêt du programme.")
-        return 1
-    
+
     total_saved = 0
-    
     try:
-        # Exécution des scrapers selon les arguments
         if args.site in ['tunisianet', 'all']:
             total_saved += scrape_tunisianet(db, args.pages)
-        
+
         if args.site in ['mytek', 'all']:
             total_saved += scrape_mytek(db, args.pages, use_selenium=not args.no_selenium)
-        
+
         logger.info(f"Scraping terminé. Total de {total_saved} produits sauvegardés.")
-        
     except Exception as e:
         logger.error(f"Erreur lors du scraping: {str(e)}")
         return 1
     finally:
-        db.disconnect()
-    
+        db.close()
+
     return 0
 
 if __name__ == "__main__":
