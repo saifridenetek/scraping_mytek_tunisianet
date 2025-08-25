@@ -14,24 +14,33 @@ Ce projet est un système de scraping et de suivi des prix des climatiseurs sur 
 ```
 scrapper/
 ├── database/
-│   ├── init_database.py
-│   └── setup.sql
+│   ├── __init__.py
+│   ├── setup.sql                # Your SQL schema definition (you already have it)
+│   ├── init_database.py          # Python script to execute setup.sql and initialize DB
+│   ├── db_manager.py             # Utility for insert/update/select logic
+│
 ├── scrapers/
+│   ├── __init__.py
+│   ├── base_scraper.py           # Common logic (session handling, helpers)
 │   ├── mytek/
 │   │   ├── __init__.py
-│   │   └── scraper.py
+│   │   └── scraper.py            # MytekScraper implementation
 │   ├── tunisianet/
 │   │   ├── __init__.py
-│   │   └── scraper.py
-│   └── __init__.py
+│   │   └── scraper.py            # TunisianetScraper implementation
+│
 ├── tests/
 │   ├── __init__.py
 │   ├── test_mytek_scraper.py
-│   ├── test_product_db.py
-│   └── test_tunisianet_scraper.py
-├── main.py
-├── setup_cron.py
-└── README.md
+│   ├── test_tunisianet_scraper.py
+│
+├── logs/                         # All scraper logs
+│   └── scraper.log
+│
+├── main.py                       # Main entry point → runs all scrapers & stores data
+├── setup_cron.py                 # Cron job scheduler (Linux/macOS) or Task Scheduler helper (Windows)
+├── requirements.txt              # Python dependencies
+├── README.md
 ```
 
 ## Prérequis
@@ -81,73 +90,38 @@ Pour exécuter le scraper manuellement :
 python main.py --site all --pages 5
 ```
 
-Options disponibles :
-- `--site` : Site à scraper (tunisianet, mytek, all)
-- `--pages` : Nombre maximum de pages à scraper par site
-- `--host` : Hôte MySQL (défaut: localhost)
-- `--port` : Port MySQL (défaut: 55555)
-- `--user` : Utilisateur MySQL (défaut: root)
-- `--password` : Mot de passe MySQL
-- `--database` : Nom de la base de données (défaut: climatiseurs_db)
-
-### Modes d'exécution
-
-Plusieurs modes d'exécution sont disponibles :
-
-#### Mode développement (tous les sites)
-```bash
-python main.py --dev
-```
-
-#### Mode production (tous les sites)
-```bash
-python main.py
-```
-
-#### Mode site spécifique
-```bash
-python main.py --site tunisianet
-python main.py --site mytek
-```
-
-#### Mode test (sans sauvegarde en base de données)
-```bash
-python main.py --test
-```
-
-### Utilisation du scraper Selenium pour Mytek
-
-Si le scraper standard de Mytek ne fonctionne pas en raison des protections anti-scraping, vous pouvez utiliser le scraper basé sur Selenium :
-
-1. Installez les dépendances nécessaires :
-```bash
-python setup_selenium.py
-```
-
-2. Le script principal utilise automatiquement le scraper Selenium pour Mytek. Si vous souhaitez désactiver cette fonctionnalité :
-```bash
-python main.py --site mytek --no-selenium
-```
-
 ### Tests individuels des scrapers
 
 ```bash
-python -m scrapers.tunisianet.scraper
-python -m scrapers.mytek.scraper
+python -m pytest tests/test_mytek.py
+python -m pytest tests/test_tunisianet.py
+```
+
+Show logging and print statements with test
+```bash
+python -m pytest -s tests/test_mytek.py --log-cli-level=INFO
 ```
 
 ### Configuration du Cronjob
 
 Pour configurer un cronjob qui exécutera automatiquement le scraper :
 
+## 📅 Scheduled Scraping
+
+This project supports automated daily scraping of climatiseur products from **Tunisianet** and **Mytek** using **APScheduler**. 
+You can schedule the scraper to run at a specific hour and minute without needing a Linux cronjob.
+
+### Run Scraper Immediately
+
 ```bash
-python setup_cron.py --hour 2 --minute 30
+python main.py --site all --pages 10
 ```
 
-Options disponibles :
-- `--hour` : Heure d'exécution (0-23)
-- `--minute` : Minute d'exécution (0-59)
-- `--user` : Utilisateur pour lequel configurer le cron (optionnel)
+Schedule Daily Scraping at 00:10
+```bash
+python setup_cron.py --hour 0 --minute 10 --site all --pages 10
+```
+
 
 ## Flux d'Exécution
 
@@ -169,11 +143,3 @@ Options disponibles :
 * Mise à jour de `produits.disponibilite`
 * Pas de mise à jour pour `product_caracteristiques`
 * Insertion d'une nouvelle ligne dans `price_history` **uniquement si le prix a changé**
-
-## Tests
-
-Pour exécuter les tests unitaires :
-
-```bash
-python -m unittest discover tests
-```

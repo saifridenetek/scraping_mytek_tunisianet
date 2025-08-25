@@ -29,7 +29,8 @@ class BaseScraper:
     def extract_brand_from_title(title: str, known_brands=None) -> str:
         known_brands = known_brands or [
             "Samsung", "LG", "Condor", "Cristor", "Whirlpool",
-            "Bosch", "Beko", "TCL", "Midea", "Gree", "Hisense", "Fresh"
+            "Bosch", "Beko", "TCL", "Midea", "Gree", "Hisense", "Fresh",
+            "Biolux","Westpoint","Hyundai","Coala","Sharp","Unionaire","IRIS"
         ]
         for brand in known_brands:
             if brand.lower() in title.lower():

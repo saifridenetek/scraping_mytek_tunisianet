@@ -49,12 +49,20 @@ class MytekScraper(BaseScraper):
             product_id = path.rstrip('/').split('/')[-1].replace('.html', '')
 
             # Price
-            price_span = soup.find("span", {"data-price-type": "finalPrice"})
-            final_price = float(price_span.get("data-price-amount", 0)) if price_span else 0.0
+            price_span = soup.select_one(
+                "div.product-info-price div.price-final_price span.price-wrapper[data-price-type='finalPrice'] > span.price"
+            )
+            if price_span:
+                final_price = float(price_span.parent.get("data-price-amount", 0))
+            else:
+                final_price = 0.0
 
-            # Old price
-            old_price_elem = soup.select_one("span.old-price")
-            price_before_discount = self._parse_price(old_price_elem.get_text()) if old_price_elem else final_price
+          # Old price
+            old_price_elem = soup.select_one("div.product-info-price span.old-price span.price-wrapper[data-price-type='oldPrice'] > span.price")
+            if old_price_elem:
+                price_before_discount = self._parse_price(old_price_elem.get_text())
+            else:
+                price_before_discount = final_price
 
             # Reference
             ref_elem = soup.select_one(".product-info-stock-sku [itemprop='sku']")

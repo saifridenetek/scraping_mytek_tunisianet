@@ -66,9 +66,5 @@ CREATE TABLE IF NOT EXISTS price_alerts (
     INDEX idx_user_alerts (email, is_active)
 );
 
--- Nettoyage des anciennes colonnes obsolètes
-ALTER TABLE products DROP COLUMN IF EXISTS raw_specs;
-ALTER TABLE products DROP COLUMN IF EXISTS image;
-ALTER TABLE products DROP COLUMN IF EXISTS price;
 
 SELECT '✅ Base de données améliorée créée avec succès!' as status;

@@ -63,9 +63,13 @@ class TunisianetScraper(BaseScraper):
             desc_elem = soup.select_one('div[id^="product-description-short-"].prodes')
             description = desc_elem.get_text(strip=True) if desc_elem else ""
 
-            # Couleur & Disponibilité
+            # Couleur
             color_tag = soup.select_one("dt.name:-soup-contains('Couleur') + dd.value")
             color = color_tag.get_text(strip=True) if color_tag else "Non spécifié"
+
+            # Puissance
+            puissance_tag = soup.select_one("dt.name:-soup-contains('Puissance') + dd.value")
+            puissance = self.extract_btu(puissance_tag.get_text(strip=True))  if puissance_tag else "Non spécifié"
 
             avail_tag = soup.select_one('#stock_availability')
             disponibilite = self.normalize_disponibilite(avail_tag.get_text(strip=True) if avail_tag else "")
@@ -82,7 +86,7 @@ class TunisianetScraper(BaseScraper):
                 "main_image_url": main_image_url,
                 "description": description,
                 "brand": self.extract_brand_from_title(title),
-                "btu": self.extract_btu(title, description),
+                "btu": puissance,
                 "cooling_mode": self.normalize_cooling_mode(title),
                 "inverter": bool(re.search(r'Inverter', title + " " + description, re.IGNORECASE)),
                 "warranty_years": self.extract_warranty(description),
@@ -96,17 +100,3 @@ class TunisianetScraper(BaseScraper):
             logger.error(f"Erreur scraping {url}: {e}")
             return None
 
-    def test_product(self, url):
-        data = self.extract_product_data(url)
-        if data:
-            import json
-            with open('tunisianet_test_product.json', 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            logger.info("✅ Données sauvegardées dans 'tunisianet_test_product.json'")
-        return data
-
-
-if __name__ == "__main__":
-    scraper = TunisianetScraper()
-    test_url = "https://www.tunisianet.com.tn/climatiseur-tunisie-chaud-froid/85474-climatiseur-cristor-by-condor-9000btu-chaud-froid-tropicalise-inverter-t3-cristor-09k-inv.html"
-    scraper.test_product(test_url)
