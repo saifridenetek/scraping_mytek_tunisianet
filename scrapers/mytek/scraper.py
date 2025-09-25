@@ -5,6 +5,16 @@ from datetime import datetime
 import logging
 from ..base_scraper import BaseScraper
 
+# Selenium imports for price extraction
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+from webdriver_manager.chrome import ChromeDriverManager
+import time
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -18,6 +28,9 @@ class MytekScraper(BaseScraper):
         super().__init__(delay)
         self.session = requests.Session()
         self.session.headers.update({'User-Agent': 'Mozilla/5.0'})
+        
+        # Setup Selenium driver for price extraction (lazy initialization)
+        self.driver = None
 
     def get_page_products(self, page=1):
         url = f"{self.SEARCH_URL}?p={page}"
@@ -48,14 +61,11 @@ class MytekScraper(BaseScraper):
             path = urlparse(url).path
             product_id = path.rstrip('/').split('/')[-1].replace('.html', '')
 
-            # Price
-            price_span = soup.select_one(
-                "div.product-info-price div.price-final_price span.price-wrapper[data-price-type='finalPrice'] > span.price"
-            )
-            if price_span:
-                final_price = float(price_span.parent.get("data-price-amount", 0))
-            else:
-                final_price = 0.0
+            # Price - Use Selenium for dynamic price extraction
+            final_price = self.extract_price_with_selenium(url)
+            if final_price == 0.0:
+                logger.warning(f"Prix non trouvé pour {url}")
+                return None
 
           # Old price
             old_price_elem = soup.select_one("div.product-info-price span.old-price span.price-wrapper[data-price-type='oldPrice'] > span.price")
@@ -109,6 +119,92 @@ class MytekScraper(BaseScraper):
             logger.error(f"Erreur scraping {url}: {e}")
             return None
 
+    def setup_selenium_driver(self):
+        """Setup Chrome WebDriver for price extraction (lazy initialization)"""
+        if self.driver is None:
+            try:
+                chrome_options = Options()
+                chrome_options.add_argument('--headless')
+                chrome_options.add_argument('--no-sandbox')
+                chrome_options.add_argument('--disable-dev-shm-usage')
+                chrome_options.add_argument('--disable-gpu')
+                chrome_options.add_argument('--window-size=1920,1080')
+                chrome_options.add_argument('--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')
+                
+                service = Service(ChromeDriverManager().install())
+                self.driver = webdriver.Chrome(service=service, options=chrome_options)
+                logger.info("✅ Chrome WebDriver initialized for price extraction")
+            except Exception as e:
+                logger.error(f"❌ Failed to initialize WebDriver: {e}")
+                raise
+
+    def extract_price_with_selenium(self, url):
+        """Extract price using Selenium to handle dynamic content"""
+        try:
+            # Setup driver if not already done
+            self.setup_selenium_driver()
+            
+            # Load page with Selenium
+            self.driver.get(url)
+            
+            # Wait for price elements to load
+            try:
+                WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, "div.product-info-price"))
+                )
+                time.sleep(2)  # Additional wait for JS to populate prices
+            except Exception as e:
+                logger.warning(f"Prix non chargé dans les 10 secondes pour {url}: {e}")
+
+            # Get page source after JavaScript execution
+            soup = BeautifulSoup(self.driver.page_source, 'html.parser')
+            
+            # Multiple strategies to extract price
+            # Strategy 1: Look for populated price spans
+            price_spans = soup.select("div.product-info-price span.price")
+            for span in price_spans:
+                text = span.get_text(strip=True)
+                if text and any(char.isdigit() for char in text):
+                    try:
+                        price = self._parse_price(text)
+                        if price > 0:
+                            return price
+                    except:
+                        continue
+
+            # Strategy 2: Check if there's a visible price element with Selenium
+            try:
+                price_elements = self.driver.find_elements(By.CSS_SELECTOR, "span.price")
+                for elem in price_elements:
+                    if elem.is_displayed() and elem.text.strip():
+                        text = elem.text.strip()
+                        if any(char.isdigit() for char in text):
+                            try:
+                                price = self._parse_price(text)
+                                if price > 0:
+                                    return price
+                            except:
+                                continue
+            except Exception as e:
+                logger.warning(f"Erreur Strategy 2: {e}")
+
+            return 0.0
+            
+        except Exception as e:
+            logger.error(f"Erreur extraction prix Selenium pour {url}: {e}")
+            return 0.0
+
+    def close_driver(self):
+        """Clean up Selenium resources"""
+        if self.driver:
+            self.driver.quit()
+            self.driver = None
+            logger.info("✅ WebDriver closed")
+
+    def __del__(self):
+        """Ensure driver is closed on object destruction"""
+        self.close_driver()
+
     def test_product(self, url):
         data = self.extract_product_data(url)
         if data:
@@ -116,6 +212,7 @@ class MytekScraper(BaseScraper):
             with open('mytek_test_product.json', 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             logger.info("✅ Données sauvegardées dans 'mytek_test_product.json'")
+        self.close_driver()  # Clean up after test
         return data
 
 

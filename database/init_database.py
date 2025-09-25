@@ -4,7 +4,7 @@ from pathlib import Path
 import time
 
 class DatabaseInitializer:
-    def __init__(self, host='localhost', user='root', password='', database='climatiseurs_db', port=55555):
+    def __init__(self, host='localhost', user='root', password='', database='climatiseurs_db', port=3306):
         self.config = {
             'host': host,
             'user': user,
@@ -134,7 +134,7 @@ if __name__ == "__main__":
         host='localhost',
         user='root', 
         password='',  # ← Votre mot de passe MySQL
-        port=55555,   # ← Votre port MySQL
+        port=3306,   # ← Votre port MySQL
         database='climatiseurs_db'
     )
     

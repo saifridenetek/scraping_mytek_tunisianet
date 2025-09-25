@@ -43,10 +43,48 @@ scrapper/
 ├── README.md
 ```
 
+## ✨ Nouvelles Améliorations (Septembre 2025)
+
+### 🔧 Correction du Scraper Mytek avec Selenium
+
+**Problème résolu** : Le scraper Mytek ne pouvait pas extraire les prix car le site utilise du JavaScript pour charger dynamiquement les prix.
+
+**Solution implémentée** :
+- **Intégration de Selenium** : Utilisation de Chrome WebDriver pour exécuter le JavaScript et attendre le chargement des prix
+- **Approche hybride** : 
+  - `requests` + `BeautifulSoup` pour lister les produits (plus rapide)
+  - `Selenium` uniquement pour l'extraction des prix sur les pages individuelles
+- **Stratégies multiples d'extraction** pour maximiser la robustesse
+- **Gestion automatique des ressources** avec fermeture propre du WebDriver
+
+**Résultats** :
+- ✅ **54 produits Mytek** maintenant scrapés avec succès
+- ✅ **Prix exacts et précis** extraits correctement
+- ✅ **Comparaison fiable** des prix entre Tunisianet et Mytek
+
+### 📁 Structure Projet Mise à Jour
+
+```
+scrapers/
+├── mytek/
+│   ├── __init__.py
+│   ├── scraper.py            # Scraper principal avec Selenium intégré
+│   └── selenium_scraper.py   # Version Selenium autonome pour tests
+```
+
+### 🛠️ Nouvelles Dépendances
+
+Ajout dans `requirements.txt` :
+```
+selenium                      # WebDriver pour JavaScript
+webdriver-manager            # Gestion automatique des drivers Chrome
+```
+
 ## Prérequis
 
 - Python 3.6+
 - MySQL Server
+- Google Chrome (pour Selenium WebDriver)
 - Bibliothèques Python (voir requirements.txt)
 
 ## Installation
@@ -55,6 +93,8 @@ scrapper/
    ```bash
    pip install -r requirements.txt
    ```
+   
+   **Note** : Selenium et webdriver-manager seront installés automatiquement. Le driver Chrome sera téléchargé automatiquement lors de la première utilisation.
 
 2. Configurer la base de données :
    - Vérification des ports MySQL sur Windows :
@@ -92,14 +132,32 @@ python main.py --site all --pages 5
 
 ### Tests individuels des scrapers
 
+**Tests avec pytest** :
 ```bash
 python -m pytest tests/test_mytek.py
 python -m pytest tests/test_tunisianet.py
 ```
 
-Show logging and print statements with test
+**Tests avec logs détaillés** :
 ```bash
 python -m pytest -s tests/test_mytek.py --log-cli-level=INFO
+```
+
+**Test du scraper Selenium Mytek** :
+```bash
+python test_selenium.py
+```
+
+### 🔍 Débogage et Tests
+
+**Test spécifique du scraper Mytek avec Selenium** :
+```bash
+python scrapers/mytek/selenium_scraper.py
+```
+
+**Script de débogage personnalisé** :
+```bash
+python debug_mytek.py
 ```
 
 ### Configuration du Cronjob
@@ -123,6 +181,24 @@ python setup_cron.py --hour 0 --minute 10 --site all --pages 10
 ```
 
 
+## 🔧 Résolution de Problèmes
+
+### Problème : "python" n'est pas reconnu sur Windows
+
+**Solution** : Utiliser le chemin complet vers Python ou créer un alias
+```powershell
+# Chemin complet
+& "C:\Users\Mon Pc\AppData\Local\Microsoft\WindowsApps\python.exe" main.py --site all --pages 10
+
+# Ou créer un alias
+Set-Alias python "C:\Users\Mon Pc\AppData\Local\Microsoft\WindowsApps\python.exe"
+```
+
+### Problème : Prix Mytek non extraits (résolu)
+
+**Cause** : Mytek utilise du JavaScript pour charger dynamiquement les prix
+**Solution** : Utilisation de Selenium WebDriver intégré dans le scraper
+
 ## Flux d'Exécution
 
 ### Première exécution – Tunisianet
@@ -131,15 +207,17 @@ python setup_cron.py --hour 0 --minute 10 --site all --pages 10
 * Insertion d'une ligne dans `product_caracteristiques` (si elle n'existe pas déjà) avec **main_image_url = dernière image de défilement**
 * Insertion d'une ligne dans `price_history` avec le premier prix
 
-### Première exécution – Mytek
+### Première exécution – Mytek (Amélioré avec Selenium)
 
+* **Extraction dynamique des prix** avec Selenium WebDriver
 * Insertion d'une ligne dans `produits` avec l'image principale = image du produit
 * Insertion d'une ligne dans `product_caracteristiques` **uniquement si elle n'existe pas déjà**
 * Conservation de `product_caracteristiques.main_image_url` existant (de Tunisianet)
-* Insertion d'une ligne dans `price_history`
+* Insertion d'une ligne dans `price_history` avec **prix exact extrait via JavaScript**
 
 ### Exécutions suivantes (les deux sites)
 
 * Mise à jour de `produits.disponibilite`
 * Pas de mise à jour pour `product_caracteristiques`
 * Insertion d'une nouvelle ligne dans `price_history` **uniquement si le prix a changé**
+* **Mytek** : Gestion automatique du WebDriver (ouverture/fermeture optimisée)

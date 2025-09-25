@@ -77,7 +77,7 @@ def run_scraper(site='all', pages=10):
     """Function to run scraping from external scripts (setup_cron.py, APScheduler, etc.)"""
     db = DBManager(
         host='localhost',
-        port=55555,
+        port=3306,
         user='root',
         password='',
         database='climatiseurs_db'
